@@ -4,6 +4,8 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from geoh5py.objects import Points
+from geoh5py.workspace import Workspace as Geoh5pyWorkspace
 
 from conftest import (
     CURVE_CELLS,
@@ -37,6 +39,7 @@ from geoh5_qgis.reader import (
     read_channels,
     read_crs,
     read_data_values,
+    read_file_crs,
     read_grid2d_frame,
     read_tree,
     read_value_map,
@@ -156,6 +159,37 @@ def test_read_crs(geoh5_file: Path) -> None:
     with open_workspace(geoh5_file) as ws:
         assert read_crs(ws, object_by_name(ws, "pts").uid) == "EPSG:26914"
         assert read_crs(ws, object_by_name(ws, "topo").uid) is None
+
+
+def test_read_file_crs(geoh5_file: Path, tree_file: Path) -> None:
+    with open_workspace(geoh5_file) as ws:
+        assert read_file_crs(ws) == "EPSG:26914"
+    with open_workspace(tree_file) as ws:
+        assert read_file_crs(ws) is None
+
+
+def test_read_file_crs_of_real_ga_file() -> None:
+    # Only the imported "DEM" grid stores a CRS.
+    with open_workspace(SAMPLE_FILE) as ws:
+        assert read_file_crs(ws) == "EPSG:26914"
+
+
+def test_read_file_crs_without_objects_index(objectless_file: Path) -> None:
+    with open_workspace(objectless_file) as ws:
+        assert read_file_crs(ws) is None
+
+
+def test_conflicting_file_crs_is_none(tmp_path: Path) -> None:
+    path = tmp_path / "conflict.geoh5"
+    with Geoh5pyWorkspace.create(path) as ws:
+        codes = {"a": "EPSG:26914", "b": "epsg:26914", "c": "EPSG:32611"}
+        for name, code in codes.items():
+            points = Points.create(ws, name=name, vertices=POINT_VERTICES)
+            crs = {"Current": {"Code": code}}
+            points.metadata = {"Coordinate Reference System": crs}
+    with open_workspace(path) as ws:
+        assert read_file_crs(ws) is None
+        assert read_crs(ws, object_by_name(ws, "b").uid) == "epsg:26914"
 
 
 def test_text_values_are_strings(geoh5_file: Path) -> None:

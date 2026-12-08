@@ -173,9 +173,16 @@ def test_layer_records_its_geoh5_source(geoh5_file: Path) -> None:
 
 
 @pytest.mark.parametrize("name", ["topo", "line", "grid"])
-def test_missing_crs_is_left_unset(geoh5_file: Path, name: str) -> None:
-    # The memory provider would otherwise default to EPSG:4326.
+def test_object_without_crs_takes_the_file_crs(geoh5_file: Path, name: str) -> None:
+    # Only "pts" stores a CRS; the file's other objects share its frame.
     layer = load_object_layer(geoh5_file, uid_of(geoh5_file, name))
+    assert layer.crs().authid() == "EPSG:26914"
+
+
+@pytest.mark.parametrize("name", ["pts_a", "line_b"])
+def test_missing_crs_is_left_unset(tree_file: Path, name: str) -> None:
+    # The memory provider would otherwise default to EPSG:4326.
+    layer = load_object_layer(tree_file, uid_of(tree_file, name))
     assert not layer.crs().isValid()
 
 
@@ -316,7 +323,7 @@ def test_surface_with_vertex_data_is_a_mesh(geoh5_file: Path) -> None:
     assert layer.name() == "shaded"
     assert layer.dataProvider().vertexCount() == len(SURFACE_VERTICES)
     assert layer.dataProvider().faceCount() == len(SURFACE_CELLS)
-    assert not layer.crs().isValid()
+    assert layer.crs().authid() == "EPSG:26914"  # the file CRS, from "pts"
     assert layer.customProperty("geoh5/uid") == uid_of(geoh5_file, "shaded")
 
     # A real mesh file in the session temp folder, with true vertex elevations.

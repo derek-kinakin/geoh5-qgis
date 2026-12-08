@@ -58,6 +58,7 @@ from geoh5_qgis.reader import (
     read_channel,
     read_channels,
     read_crs,
+    read_file_crs,
     read_geoimage,
     read_grid2d_frame,
     read_object_colour,
@@ -121,7 +122,8 @@ def load_object_layers(
         path: Path to the .geoh5 file.
         object_uid: Object group name, as reported by reader.list_objects().
         crs: CRS to assign (e.g. ``"EPSG:26914"``). Defaults to the CRS stored in
-            the object's metadata, if any.
+            the object's metadata, else the one the file's other entities store
+            (reader.read_file_crs), else unset.
         as_polygons: Load a surface as triangle polygons instead of a mesh.
             Ignored for other object kinds.
         channels: Data UIDs of the Grid2D channels to load, or ALL_CHANNELS.
@@ -141,7 +143,7 @@ def load_object_layers(
         info = find_object(workspace, object_uid)
         if info is None:
             raise KeyError(f"No object {object_uid!r} in {path}")
-        crs = crs or read_crs(workspace, object_uid)
+        crs = crs or read_crs(workspace, object_uid) or read_file_crs(workspace)
         layers = _build_layers(
             workspace,
             path,
@@ -174,7 +176,7 @@ def load_object_layer(
     Args:
         path: Path to the .geoh5 file.
         object_uid: Object group name, as reported by reader.list_objects().
-        crs: CRS to assign; defaults to the object's stored CRS, if any.
+        crs: CRS to assign; defaults as in load_object_layers().
 
     Returns:
         The first layer from load_object_layers().

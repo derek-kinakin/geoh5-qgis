@@ -718,18 +718,49 @@ def read_crs(workspace: Workspace, object_uid: str) -> str | None:
     Raises:
         KeyError: If the object (or group) does not exist.
     """
-    obj = _entity(workspace, object_uid)
-    if "Metadata" not in (obj.GetMDArrayNames() or []):
+    return _entity_crs(_entity(workspace, object_uid))
+
+
+def read_file_crs(workspace: Workspace) -> str | None:
+    """Read the CRS shared by the file's entities that store one.
+
+    GEOSCIENCE ANALYST stores a CRS only on imported objects, but every entity
+    in a file shares one coordinate frame, so a stored CRS applies to all.
+
+    Args:
+        workspace: Project group from open_workspace().
+
+    Returns:
+        The code stored on the file's objects and groups, if they all agree;
+        None if none stores one or they conflict.
+    """
+    families = [f for f in ("Objects", "Groups") if f in _groups(workspace)]
+    codes = {
+        code.upper()
+        for family in families
+        for index in [workspace.OpenGroup(family)]
+        for key in _groups(index)
+        if (code := _entity_crs(index.OpenGroup(key)))
+    }
+    return codes.pop() if len(codes) == 1 else None
+
+
+def _entity_crs(entity: gdal.Group) -> str | None:
+    """The CRS code in an entity's Metadata JSON; None if absent or "Unknown"."""
+    if "Metadata" not in (entity.GetMDArrayNames() or []):
         return None
-    raw = obj.OpenMDArray("Metadata").Read()
+    raw = entity.OpenMDArray("Metadata").Read()
     text = raw[0] if isinstance(raw, list) else raw
     try:
         metadata = json.loads(text) if text else {}
     except json.JSONDecodeError:
         return None
-    crs = metadata.get("Coordinate Reference System", {}).get("Current", {})
-    code = crs.get("Code") if isinstance(crs, dict) else None
-    return code if code and code.lower() != "unknown" else None
+    if not isinstance(metadata, dict):
+        return None
+    crs = metadata.get("Coordinate Reference System")
+    current = crs.get("Current") if isinstance(crs, dict) else None
+    code = current.get("Code") if isinstance(current, dict) else None
+    return code if isinstance(code, str) and code.lower() != "unknown" else None
 
 
 def _geoimage_issue(image: GeoImageInfo) -> str | None:
