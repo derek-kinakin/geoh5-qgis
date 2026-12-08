@@ -4,6 +4,12 @@ QGIS 4.x plugin for browsing and loading objects from geoh5 (GEOSCIENCE ANALYST)
 Background research and decisions: `docs/research/geoh5-qgis-plugin-research.md`
 (local only: git-ignored, not on GitHub).
 
+General geoh5 format knowledge lives in the geoh5-ai repo
+(https://github.com/derek-kinakin/geoh5-ai-skill, local clone
+`C:\Users\dkinakin\Dev\geoh5-ai`, skill `skills/geoh5/`). Read it for format
+questions; record new format findings there (with evidence), and keep only
+QGIS-specific lessons here.
+
 ## Key decisions
 
 - Target **QGIS 4.x only** (Qt6/PyQt6). No 3.x compatibility code.
